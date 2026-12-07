@@ -1,0 +1,284 @@
+{% extends "base.html" %}
+
+{% block title %}Hardware Setup & Pinout - AIRcraft Maintenance AI{% endblock %}
+
+{% block content %}
+<div class="row align-items-center mb-4">
+  <div class="col-md-8">
+    <h2 class="fw-bold mb-1 d-flex align-items-center gap-2">
+      <i class="fa-solid fa-microchip text-cyan"></i>
+      <span>Hardware Interfacing & Sensor Calibration Guide</span>
+    </h2>
+    <p class="text-secondary small mb-0">
+      Schematic diagrams, pinout configurations, and mathematics for the ESP32, MPU6050 IMU, and 10K NTC Thermistor.
+    </p>
+  </div>
+  <div class="col-md-4 text-md-end mt-2 mt-md-0">
+    <a href="/api/serial/ports" target="_blank" class="btn btn-sm btn-outline-cyan">
+      <i class="fa-solid fa-terminal me-1"></i> View System COM Ports JSON
+    </a>
+  </div>
+</div>
+
+<div class="row g-4">
+  <!-- Section 1: MPU6050 6-Axis Gyro + Accelerometer -->
+  <div class="col-lg-6">
+    <div class="glass-card p-4 h-100">
+      <h5 class="fw-bold mb-3 d-flex align-items-center gap-2 text-light">
+        <i class="fa-solid fa-arrows-to-dot text-cyan"></i>
+        <span>1. MPU-6050 (6-DOF IMU) Wiring</span>
+      </h5>
+      <p class="text-secondary small mb-3">
+        The MPU-6050 integrates a 3-axis accelerometer and 3-axis gyroscope. It communicates with the ESP32 using the high-speed I2C protocol at 400 kHz.
+      </p>
+
+      <div class="table-responsive mb-3">
+        <table class="table table-aerospace">
+          <thead>
+            <tr>
+              <th>MPU-6050 Pin</th>
+              <th>ESP32 Pin</th>
+              <th>Wire Color (Typical)</th>
+              <th>Function</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="badge-mono text-cyan">VCC</td>
+              <td class="badge-mono text-light">3.3V or 5V</td>
+              <td>Red</td>
+              <td>Power supply rail</td>
+            </tr>
+            <tr>
+              <td class="badge-mono text-cyan">GND</td>
+              <td class="badge-mono text-light">GND</td>
+              <td>Black</td>
+              <td>Common Ground</td>
+            </tr>
+            <tr>
+              <td class="badge-mono text-cyan">SCL</td>
+              <td class="badge-mono text-warning">GPIO 22</td>
+              <td>Yellow</td>
+              <td>I2C Clock Line</td>
+            </tr>
+            <tr>
+              <td class="badge-mono text-cyan">SDA</td>
+              <td class="badge-mono text-warning">GPIO 21</td>
+              <td>Green</td>
+              <td>I2C Data Line</td>
+            </tr>
+            <tr>
+              <td class="badge-mono text-secondary">AD0</td>
+              <td class="badge-mono text-secondary">GND</td>
+              <td>Blue</td>
+              <td>Selects I2C address 0x68</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="alert alert-dark border-secondary p-3 small mb-0">
+        <h6 class="fw-bold text-light mb-1"><i class="fa-solid fa-lightbulb text-warning me-1"></i> Aeronautical Mounting Note:</h6>
+        Mount the MPU-6050 securely on the aircraft airframe or engine mount with thermal double-sided tape. The Z-axis should face vertically upward to sense normal 1.0G gravity under static conditions.
+      </div>
+    </div>
+  </div>
+
+  <!-- Section 2: 10K NTC Thermistor Circuit -->
+  <div class="col-lg-6">
+    <div class="glass-card p-4 h-100">
+      <h5 class="fw-bold mb-3 d-flex align-items-center gap-2 text-light">
+        <i class="fa-solid fa-temperature-arrow-up text-danger"></i>
+        <span>2. NTC Thermistor (Temperature) Circuit</span>
+      </h5>
+      <p class="text-secondary small mb-3">
+        Measures aircraft nacelle skin or avionics bay temperature. Configured as a voltage divider with a 10KΩ 1% tolerance resistor.
+      </p>
+
+      <div class="p-3 bg-dark rounded border border-secondary mb-3 font-monospace small text-cyan">
+        [3.3V Rail] ──── [ 10K NTC Thermistor ] ────┬──── [ 10K Resistor ] ──── [GND]<br>
+        &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;│<br>
+        &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;▼<br>
+        &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;ESP32 GPIO 34 (ADC1_CH6)
+      </div>
+
+      <div class="table-responsive mb-3">
+        <table class="table table-aerospace">
+          <thead>
+            <tr>
+              <th>Circuit Connection</th>
+              <th>Target Node</th>
+              <th>Description</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Thermistor Pin 1</td>
+              <td class="badge-mono text-cyan">3.3V Pin</td>
+              <td>High reference voltage</td>
+            </tr>
+            <tr>
+              <td>Thermistor Pin 2</td>
+              <td class="badge-mono text-warning">GPIO 34 &amp; Resistor 1</td>
+              <td>Divider sense node</td>
+            </tr>
+            <tr>
+              <td>10K Fixed Resistor 2</td>
+              <td class="badge-mono text-light">GND Pin</td>
+              <td>Ground reference</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="alert alert-dark border-secondary p-3 small mb-0">
+        <h6 class="fw-bold text-light mb-1"><i class="fa-solid fa-microchip text-info me-1"></i> Why GPIO 34 on ESP32?</h6>
+        GPIO 34 belongs to <strong>ADC1</strong>. Unlike ADC2 pins (which share hardware with Wi-Fi/Bluetooth and become unavailable when radio is active), ADC1 provides stable, uninterrupted ADC reads.
+      </div>
+    </div>
+  </div>
+
+  <!-- Section 3: Fuel Tank Failure Limit Switch Circuit -->
+  <div class="col-lg-6">
+    <div class="glass-card p-4 h-100">
+      <h5 class="fw-bold mb-3 d-flex align-items-center gap-2 text-light">
+        <i class="fa-solid fa-gas-pump text-danger"></i>
+        <span>3. Fuel Tank Failure Switch (Pin 35) Wiring</span>
+      </h5>
+      <p class="text-secondary small mb-3">
+        Detects catastrophic fuel tank integrity failure, wing cell pressure collapse, or major fuel leakage.
+      </p>
+
+      <div class="p-3 bg-dark rounded border border-secondary mb-3 font-monospace small text-cyan">
+        [3.3V Rail] ──── [ 10K Pull-up Resistor ] ────┬──── [ Switch Terminal 1 ]<br>
+        &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;│<br>
+        &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├──── ESP32 GPIO 35 (Input-Only GPI)<br>
+        &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;│<br>
+        [ESP32 GND] ────────────────────────────────────────── [ Switch Terminal 2 ]
+      </div>
+
+      <div class="table-responsive mb-3">
+        <table class="table table-aerospace">
+          <thead>
+            <tr>
+              <th>Component Node</th>
+              <th>ESP32 Connection</th>
+              <th>Operational Logic</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Switch Terminal 1</td>
+              <td class="badge-mono text-warning">GPIO 35</td>
+              <td>Sense Input (Active LOW)</td>
+            </tr>
+            <tr>
+              <td>Switch Terminal 2</td>
+              <td class="badge-mono text-light">GND</td>
+              <td>Pulls pin to 0V upon activation</td>
+            </tr>
+            <tr>
+              <td>10K Pull-Up (Recommended)</td>
+              <td class="badge-mono text-cyan">3.3V to GPIO 35</td>
+              <td>Holds pin at 3.3V (HIGH) when switch is OPEN</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="alert alert-dark border-secondary p-3 small mb-0">
+        <h6 class="fw-bold text-light mb-1"><i class="fa-solid fa-triangle-exclamation text-warning me-1"></i> Hardware Note on GPIO 35:</h6>
+        ESP32 GPIO 35 is an input-only (GPI) pin without internal pull-up silicon. When the switch is open, an external 10kΩ pull-up resistor to 3.3V provides clean high logic. When activated, the switch shorts Pin 35 to GND (0V), triggering the <strong>Critical Fuel Tank Failure</strong> alarm immediately.
+      </div>
+    </div>
+  </div>
+
+  <!-- Section 4: Telemetry Formulas & Physics -->
+  <div class="col-lg-6">
+    <div class="glass-card p-4 h-100">
+      <h5 class="fw-bold mb-3 d-flex align-items-center gap-2 text-light">
+        <i class="fa-solid fa-square-root-variable text-cyan"></i>
+        <span>4. Mathematical Physics &amp; Signal Processing</span>
+      </h5>
+
+      <div class="mb-3">
+        <h6 class="fw-semibold text-light small mb-1">A. Dynamic Vibration Magnitude (g):</h6>
+        <p class="text-secondary small mb-1">
+          Subtracts static Earth gravity ($1.0g$) from the 3D acceleration vector to isolate dynamic structural vibration:
+        </p>
+        <div class="p-2 bg-dark rounded border border-secondary font-monospace small text-cyan">
+          |a_total| = √(ax² + ay² + az²)<br>
+          vibration_dynamic = ||a_total| - 1.0g|
+        </div>
+      </div>
+
+      <div class="mb-3">
+        <h6 class="fw-semibold text-light small mb-1">B. Steinhart-Hart / Beta Equation for Temperature:</h6>
+        <p class="text-secondary small mb-1">
+          Converts analog ADC reading to exact Kelvin and Celsius temperature ($B=3950K, T_0=298.15K, R_0=10k\Omega$):
+        </p>
+        <div class="p-2 bg-dark rounded border border-secondary font-monospace small text-cyan">
+          R_thermistor = R_series × (4095.0 / ADC_val - 1.0)<br>
+          1/T = (1/T_0) + (1/B) × ln(R_thermistor / R_0)<br>
+          T_celsius = T - 273.15
+        </div>
+      </div>
+
+      <div>
+        <h6 class="fw-semibold text-light small mb-1">C. ISO 10816 Vibration Severity Zones:</h6>
+        <ul class="text-secondary small mb-0 ps-3">
+          <li><strong>Zone A (&lt; 0.15g)</strong>: Newly commissioned / optimal aircraft structure.</li>
+          <li><strong>Zone B (0.15 - 0.45g)</strong>: Satisfactory for continuous flight operation.</li>
+          <li><strong>Zone C (0.45 - 1.00g)</strong>: Unsatisfactory; bearing/rotor degradation underway.</li>
+          <li><strong>Zone D (&gt; 1.00g)</strong>: Hazard; risk of structural fatigue damage.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- Section 4: Arduino IDE Flashing Guide -->
+  <div class="col-lg-6">
+    <div class="glass-card p-4 h-100">
+      <h5 class="fw-bold mb-3 d-flex align-items-center gap-2 text-light">
+        <i class="fa-solid fa-code text-cyan"></i>
+        <span>4. Firmware Upload Steps</span>
+      </h5>
+
+      <ol class="text-secondary small ps-3 mb-3">
+        <li class="mb-2">
+          Open <strong>Arduino IDE</strong> and open file:<br>
+          <code class="text-light">esp32_firmware/esp32_firmware.ino</code>
+        </li>
+        <li class="mb-2">
+          Ensure the ESP32 board package is installed via Boards Manager:
+          <div class="p-2 bg-dark rounded border border-secondary font-monospace mt-1 text-truncate">
+            https://raw.githubusercontent.com/espressif/arduino-esp32/gh-pages/package_esp32_index.json
+          </div>
+        </li>
+        <li class="mb-2">
+          Under <strong>Tools</strong> menu:
+          <ul class="ps-3 mt-1">
+            <li>Board: <strong>ESP32 Dev Module</strong></li>
+            <li>Upload Speed: <strong>921600</strong> or <strong>115200</strong></li>
+            <li>Port: Select your ESP32's COM port (e.g., <strong>COM3</strong> or <strong>COM4</strong>)</li>
+          </ul>
+        </li>
+        <li class="mb-2">
+          Click <strong>Upload</strong>. If required, hold the <strong>BOOT</strong> button on ESP32 when <em>"Connecting......"</em> appears.
+        </li>
+        <li>
+          Once flashed, return to this web dashboard, click <strong>COM Port Manager</strong> in the top navbar, select the port, and click <strong>Connect</strong>!
+        </li>
+      </ol>
+
+      <div class="p-3 bg-dark rounded border border-secondary">
+        <h6 class="fw-bold text-light small mb-1"><i class="fa-solid fa-paper-plane text-cyan me-1"></i> Serial JSON Packet Format:</h6>
+        <div class="font-monospace small text-cyan">
+          {"ax":0.012,"ay":-0.024,"az":0.998,"gx":0.11,"gy":-0.22,"gz":0.04,"vib":0.012,"temp":28.4,"status":"OK"}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+

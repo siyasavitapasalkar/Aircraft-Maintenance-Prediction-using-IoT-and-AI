@@ -1,0 +1,248 @@
+{% extends "base.html" %}
+
+{% block title %}Visual Fault Inspection - AIRcraft Maintenance AI{% endblock %}
+
+{% block content %}
+<div class="row align-items-center mb-3">
+  <div class="col-md-8">
+    <h2 class="fw-bold mb-1 d-flex align-items-center gap-2">
+      <i class="fa-solid fa-camera-viewfinder text-cyan"></i>
+      <span>Computer Vision Aircraft Fault & Damage Detection</span>
+    </h2>
+    <p class="text-secondary small mb-0">
+      Deep-learning visual inspection of aircraft skin, wings, engine cowls, and fasteners using an object-detection model.
+    </p>
+  </div>
+  <div class="col-md-4 d-flex justify-content-md-end align-items-center gap-2 mt-2 mt-md-0">
+    <button class="btn btn-sm btn-outline-cyan" data-bs-toggle="modal" data-bs-target="#uploadWeightsModal">
+      <i class="fa-solid fa-cloud-arrow-up me-1"></i> Upload Custom <code>best.pt</code>
+    </button>
+  </div>
+</div>
+
+<!-- Model Status Alert Banner -->
+<div class="row mb-4">
+  <div class="col-12">
+    <div id="yoloStatusCard" class="glass-card p-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+      <div class="d-flex align-items-center gap-3">
+        <div id="statusIconBox" class="p-2 rounded bg-dark border border-secondary text-warning fs-4">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+        </div>
+        <div>
+          <div class="d-flex align-items-center gap-2">
+            <h6 id="yoloStatusTitle" class="fw-bold mb-0 text-light">
+              Model Status: Demonstration / Standby Mode
+            </h6>
+            <span id="yoloStatusPill" class="badge bg-warning text-dark">best.pt Pending</span>
+          </div>
+          <p id="yoloStatusDesc" class="text-secondary small mb-0 mt-1">
+            Custom weights <code>models/best.pt</code> not yet found. System is running in demo inspection mode so you can test photo uploads and defect mapping. Once you copy your trained <code>best.pt</code> into <code>models/</code>, custom inference will automatically engage.
+          </p>
+        </div>
+      </div>
+      <div>
+        <button id="refreshYoloStatusBtn" class="btn btn-sm btn-outline-secondary" title="Recheck models/best.pt">
+          <i class="fa-solid fa-arrows-rotate me-1"></i> Rescan Folder
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Main Inspection Layout: Left Upload/Control, Right Inspection Results -->
+<div class="row g-4">
+  <!-- Left Column: Upload Box & Inspection Controls -->
+  <div class="col-lg-5">
+    <div class="glass-card p-4">
+      <h5 class="fw-bold mb-3 d-flex align-items-center gap-2 text-light">
+        <i class="fa-solid fa-cloud-arrow-up text-cyan"></i>
+        <span>Upload Aircraft Photo</span>
+      </h5>
+
+      <!-- Drag & Drop Area -->
+      <div id="dropzone" class="dropzone-area mb-3">
+        <input type="file" id="imageInput" accept="image/*" class="d-none">
+        <i class="fa-solid fa-plane-slash text-cyan fs-1 mb-2"></i>
+        <h6 class="fw-bold text-light mb-1">Drag & drop aircraft image here</h6>
+        <p class="text-secondary small mb-2">Supports JPG, PNG, WEBP high-res photos</p>
+        <button type="button" class="btn btn-sm btn-outline-cyan" id="browseBtn">
+          <i class="fa-solid fa-folder-open me-1"></i> Browse Files
+        </button>
+      </div>
+
+      <!-- Selected File Info & Quick Thumbnail -->
+      <div id="fileInfoBox" class="d-none alert alert-dark border-secondary p-2 mb-3 d-flex align-items-center justify-content-between">
+        <div class="d-flex align-items-center gap-2 text-truncate">
+          <i class="fa-solid fa-image text-cyan"></i>
+          <span id="selectedFileName" class="text-light small text-truncate">photo.jpg</span>
+          <span id="selectedFileSize" class="text-secondary small">(2.4 MB)</span>
+        </div>
+        <button type="button" class="btn-close btn-close-white btn-sm" id="clearFileBtn"></button>
+      </div>
+
+      <!-- Detection Settings -->
+      <div class="mb-3">
+        <label for="confSlider" class="form-label text-secondary small d-flex justify-content-between mb-1">
+          <span>Confidence Threshold</span>
+          <strong id="confValue" class="text-cyan">25%</strong>
+        </label>
+        <input type="range" class="form-range" id="confSlider" min="10" max="90" step="5" value="25">
+      </div>
+
+      <!-- Common Sample Images Shortcut -->
+      <div class="mb-3">
+        <label class="form-label text-secondary small mb-1">Or test with demo sample:</label>
+        <div class="d-flex gap-2">
+          <button type="button" class="btn btn-sm btn-outline-secondary w-50 demo-sample-btn" data-sample="wing">
+            <i class="fa-solid fa-plane-departure me-1"></i> Wing & Slats
+          </button>
+          <button type="button" class="btn btn-sm btn-outline-secondary w-50 demo-sample-btn" data-sample="engine">
+            <i class="fa-solid fa-gear me-1"></i> Engine Nacelle
+          </button>
+        </div>
+      </div>
+
+      <!-- Run Analysis Button -->
+      <button id="analyzeBtn" class="btn btn-cyan w-100 py-2 d-flex align-items-center justify-content-center gap-2" disabled>
+        <i class="fa-solid fa-microchip-ai"></i>
+        <span>Scan & Predict Aircraft Faults</span>
+      </button>
+    </div>
+
+    <!-- Defect Classes Legend -->
+    <div class="glass-card p-3 mt-3">
+      <h6 class="fw-bold mb-2 small text-secondary">
+        <i class="fa-solid fa-tags me-1 text-cyan"></i> TRAINED DEFECT & COMPONENT CLASSES
+      </h6>
+      <div class="d-flex flex-wrap gap-2 small">
+        <span class="badge bg-danger text-light"><i class="fa-solid fa-triangle-exclamation me-1"></i> Body_Crack [Critical]</span>
+        <span class="badge bg-danger text-light"><i class="fa-solid fa-circle-xmark me-1"></i> Front_Part_Missing [Critical]</span>
+        <span class="badge bg-danger text-light"><i class="fa-solid fa-circle-xmark me-1"></i> Rear_Part_Missing [Critical]</span>
+        <span class="badge bg-success text-dark"><i class="fa-solid fa-circle-check me-1"></i> Front_Part_Normal [Optimal]</span>
+        <span class="badge bg-success text-dark"><i class="fa-solid fa-circle-check me-1"></i> Rear_Part_Normal [Optimal]</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Column: Visual Inspection Result & Defect Table -->
+  <div class="col-lg-7">
+    <div class="glass-card p-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="fw-bold mb-0 d-flex align-items-center gap-2 text-light">
+          <i class="fa-solid fa-crosshairs text-cyan"></i>
+          <span>Visual Inspection Results</span>
+        </h5>
+
+        <!-- Image Toggle (Annotated vs Original) -->
+        <div class="btn-group btn-group-sm" id="viewToggleGroup" style="display: none;">
+          <button type="button" class="btn btn-outline-cyan active" id="btnShowAnnotated">Annotated</button>
+          <button type="button" class="btn btn-outline-cyan" id="btnShowOriginal">Original</button>
+        </div>
+      </div>
+
+      <!-- Preview Image Container -->
+      <div class="preview-container mb-3 position-relative" id="previewWrapper">
+        <div id="emptyPlaceholder" class="text-center p-4 text-secondary">
+          <i class="fa-solid fa-image-polaroid text-secondary fs-1 mb-2"></i>
+          <p class="mb-0">Select or drop an aircraft photo on the left to begin fault analysis.</p>
+        </div>
+
+        <img id="inspectionImage" class="preview-img d-none" alt="Aircraft Fault Detection">
+
+        <!-- Loading Overlay -->
+        <div id="loadingOverlay" class="position-absolute top-0 start-0 w-100 h-100 bg-dark bg-opacity-75 d-flex flex-column align-items-center justify-content-center d-none" style="z-index: 10;">
+          <div class="spinner-border text-cyan mb-2" role="status"></div>
+          <span class="text-light fw-medium">Running Defect Detection...</span>
+          <span class="text-secondary small">Scanning bounding boxes & defect severity</span>
+        </div>
+      </div>
+
+      <!-- Defect Metrics Summary Banner -->
+      <div id="resultsSummaryBox" class="row g-2 mb-3" style="display: none;">
+        <div class="col-4">
+          <div class="p-2 rounded bg-dark border border-secondary text-center">
+            <span class="text-secondary small d-block">Defects Detected</span>
+            <strong id="metricTotalDefects" class="fs-5 text-cyan">0</strong>
+          </div>
+        </div>
+        <div class="col-4">
+          <div class="p-2 rounded bg-dark border border-secondary text-center">
+            <span class="text-secondary small d-block">Max Severity</span>
+            <span id="metricMaxSeverity" class="badge bg-success text-dark">CLEAR</span>
+          </div>
+        </div>
+        <div class="col-4">
+          <div class="p-2 rounded bg-dark border border-secondary text-center">
+            <span class="text-secondary small d-block">Inference Latency</span>
+            <strong id="metricInferenceTime" class="fs-5 text-light">0 ms</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- Detailed Defects Table -->
+      <div id="defectTableWrapper" style="display: none;">
+        <h6 class="fw-bold mb-2 small text-secondary">
+          <i class="fa-solid fa-list-check me-1 text-cyan"></i> DETECTED FAULTS & MAINTENANCE DIRECTIVES
+        </h6>
+        <div class="table-responsive">
+          <table class="table table-aerospace align-middle">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Defect Class</th>
+                <th>Confidence</th>
+                <th>Severity</th>
+                <th>Structural Repair (SRM) Protocol</th>
+              </tr>
+            </thead>
+            <tbody id="defectTableBody">
+              <!-- Populated by JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Upload Custom best.pt Modal -->
+<div class="modal fade" id="uploadWeightsModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content glass-card">
+      <div class="modal-header border-secondary">
+        <h5 class="modal-title d-flex align-items-center gap-2">
+          <i class="fa-solid fa-file-arrow-up text-cyan"></i> Upload Custom <code>best.pt</code>
+        </h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <p class="text-secondary small mb-3">
+          Upload your custom trained object-detection model weights. The file will be placed directly in <code>models/best.pt</code>.
+        </p>
+
+        <div class="mb-3">
+          <label class="form-label text-light fw-medium">Select Model File</label>
+          <input type="file" id="weightsFileInput" class="form-control bg-dark text-light border-secondary" accept=".pt">
+          <div class="form-text text-secondary small mt-1">Accepts <code>best.pt</code> or any PyTorch weights export.</div>
+        </div>
+
+        <div class="alert alert-dark border-secondary p-2 small mb-0">
+          <i class="fa-solid fa-circle-info text-cyan me-1"></i>
+          Alternatively, you can manually copy your <code>best.pt</code> into the <code>models/</code> folder in this project directory.
+        </div>
+      </div>
+      <div class="modal-footer border-secondary">
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-sm btn-cyan" id="submitWeightsBtn">
+          <i class="fa-solid fa-upload me-1"></i> Upload & Activate
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', filename='js/yolo_inspection.js') }}"></script>
+{% endblock %}
+

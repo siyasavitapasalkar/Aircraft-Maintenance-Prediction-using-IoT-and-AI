@@ -1,0 +1,373 @@
+/* ==============================================================================
+   AEROSPACE AI TELEMETRY & MAINTENANCE THEME
+   Project: AIRcraft Maintenance Prediction using IoT and AI
+   ============================================================================== */
+
+:root {
+  --bg-primary: #0a0e17;
+  --bg-secondary: #111827;
+  --bg-glass: rgba(17, 24, 39, 0.75);
+  --border-glass: rgba(255, 255, 255, 0.08);
+  --card-bg: rgba(21, 30, 48, 0.7);
+
+  --accent-cyan: #06b6d4;
+  --accent-cyan-glow: rgba(6, 182, 212, 0.35);
+  --accent-blue: #3b82f6;
+
+  --color-normal: #10b981;
+  --color-flutter: #f59e0b;
+  --color-bearing: #f97316;
+  --color-overheat: #ef4444;
+  --color-critical: #dc2626;
+
+  --font-main: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+}
+
+body.aerospace-theme {
+  background-color: var(--bg-primary);
+  background-image:
+    radial-gradient(circle at 10% 20%, rgba(6, 182, 212, 0.05) 0%, transparent 40%),
+    radial-gradient(circle at 90% 80%, rgba(59, 130, 246, 0.05) 0%, transparent 40%);
+  color: #e2e8f0;
+  font-family: var(--font-main);
+  min-height: 100vh;
+  margin: 0;
+  overflow-x: hidden;
+}
+
+/* Glassmorphism Cards */
+.glass-card {
+  background: var(--card-bg);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--border-glass);
+  border-radius: 12px;
+  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.glass-card:hover {
+  border-color: rgba(6, 182, 212, 0.25);
+  box-shadow: 0 12px 40px 0 rgba(6, 182, 212, 0.1);
+}
+
+.bg-dark-glass {
+  background: rgba(10, 14, 23, 0.85) !important;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+/* Typography & Accents */
+.text-cyan {
+  color: var(--accent-cyan) !important;
+}
+
+.btn-cyan {
+  background-color: var(--accent-cyan);
+  color: #000;
+  font-weight: 600;
+  border: none;
+  box-shadow: 0 0 12px var(--accent-cyan-glow);
+  transition: all 0.2s ease;
+}
+
+.btn-cyan:hover {
+  background-color: #22d3ee;
+  color: #000;
+  box-shadow: 0 0 20px rgba(34, 211, 238, 0.6);
+}
+
+.btn-outline-cyan {
+  border: 1px solid var(--accent-cyan);
+  color: var(--accent-cyan);
+  background: rgba(6, 182, 212, 0.08);
+  font-weight: 500;
+  transition: all 0.2s ease;
+}
+
+.btn-outline-cyan:hover {
+  background-color: var(--accent-cyan);
+  color: #000;
+  box-shadow: 0 0 14px var(--accent-cyan-glow);
+}
+
+/* Brand styling */
+.brand-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: rgba(6, 182, 212, 0.12);
+  border: 1px solid rgba(6, 182, 212, 0.3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.15rem;
+}
+
+.brand-title {
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  font-size: 1.15rem;
+}
+
+.brand-subtitle {
+  font-size: 0.72rem;
+  color: #94a3b8;
+  display: block;
+  letter-spacing: 0.3px;
+  line-height: 1;
+}
+
+/* Status Indicators */
+.status-indicator-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.dot-online {
+  background-color: #10b981;
+  box-shadow: 0 0 8px #10b981;
+}
+
+.dot-sim {
+  background-color: #38bdf8;
+  box-shadow: 0 0 8px #38bdf8;
+  animation: pulseSim 2s infinite;
+}
+
+.dot-offline {
+  background-color: #ef4444;
+  box-shadow: 0 0 8px #ef4444;
+}
+
+@keyframes pulseSim {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.5; transform: scale(0.85); }
+}
+
+.badge-status-pill {
+  font-size: 0.78rem;
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+}
+
+.pill-online {
+  background: rgba(16, 185, 129, 0.15);
+  color: #34d399;
+  border: 1px solid rgba(16, 185, 129, 0.4);
+}
+
+.pill-standby {
+  background: rgba(245, 158, 11, 0.15);
+  color: #fbbf24;
+  border: 1px solid rgba(245, 158, 11, 0.4);
+}
+
+/* Telemetry Value Cards */
+.telemetry-card {
+  padding: 16px;
+  position: relative;
+  overflow: hidden;
+}
+
+.telemetry-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 4px;
+  height: 100%;
+  background: var(--accent-cyan);
+  opacity: 0.8;
+}
+
+.telemetry-card.card-warning::before {
+  background: var(--color-flutter);
+}
+
+.telemetry-card.card-danger::before {
+  background: var(--color-critical);
+}
+
+.telemetry-card.card-temp::before {
+  background: #f43f5e;
+}
+
+.telemetry-label {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: #94a3b8;
+  margin-bottom: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.telemetry-val {
+  font-family: var(--font-mono);
+  font-size: 1.85rem;
+  font-weight: 700;
+  color: #f8fafc;
+  line-height: 1.1;
+}
+
+.telemetry-unit {
+  font-size: 0.85rem;
+  font-weight: 400;
+  color: #94a3b8;
+  margin-left: 2px;
+}
+
+.telemetry-subtext {
+  font-size: 0.72rem;
+  color: #64748b;
+  margin-top: 4px;
+}
+
+/* AI Condition Banner */
+.condition-banner {
+  padding: 20px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.12) 0%, rgba(17, 24, 39, 0.85) 100%);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  position: relative;
+  overflow: hidden;
+}
+
+.condition-banner.state-normal {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.18) 0%, rgba(17, 24, 39, 0.85) 100%);
+  border-color: rgba(16, 185, 129, 0.45);
+}
+
+.condition-banner.state-flutter {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.18) 0%, rgba(17, 24, 39, 0.85) 100%);
+  border-color: rgba(245, 158, 11, 0.45);
+}
+
+.condition-banner.state-bearing {
+  background: linear-gradient(135deg, rgba(249, 115, 22, 0.18) 0%, rgba(17, 24, 39, 0.85) 100%);
+  border-color: rgba(249, 115, 22, 0.45);
+}
+
+.condition-banner.state-overheat {
+  background: linear-gradient(135deg, rgba(239, 68, 68, 0.20) 0%, rgba(17, 24, 39, 0.85) 100%);
+  border-color: rgba(239, 68, 68, 0.50);
+}
+
+.condition-banner.state-critical {
+  background: linear-gradient(135deg, rgba(185, 28, 28, 0.25) 0%, rgba(17, 24, 39, 0.85) 100%);
+  border-color: rgba(185, 28, 28, 0.60);
+  animation: glowPulse 2s infinite alternate;
+}
+
+@keyframes glowPulse {
+  0% { box-shadow: 0 0 15px rgba(220, 38, 38, 0.2); }
+  100% { box-shadow: 0 0 30px rgba(220, 38, 38, 0.55); }
+}
+
+.condition-title {
+  font-size: 1.55rem;
+  font-weight: 800;
+  letter-spacing: -0.3px;
+  line-height: 1.2;
+}
+
+.condition-meta-pill {
+  font-size: 0.75rem;
+  padding: 3px 10px;
+  border-radius: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+/* Vibration ISO Gauge Bar */
+.iso-bar-container {
+  height: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 6px;
+  position: relative;
+  overflow: hidden;
+}
+
+.iso-bar-fill {
+  height: 100%;
+  border-radius: 6px;
+  transition: width 0.3s ease, background-color 0.3s ease;
+}
+
+/* Image Upload & YOLO Inspector Styles */
+.dropzone-area {
+  border: 2px dashed rgba(6, 182, 212, 0.4);
+  border-radius: 12px;
+  padding: 36px 20px;
+  text-align: center;
+  background: rgba(6, 182, 212, 0.03);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.dropzone-area:hover, .dropzone-area.dragover {
+  border-color: var(--accent-cyan);
+  background: rgba(6, 182, 212, 0.09);
+}
+
+.preview-container {
+  border-radius: 8px;
+  overflow: hidden;
+  background: #000;
+  position: relative;
+  min-height: 320px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border-glass);
+}
+
+.preview-img {
+  max-width: 100%;
+  max-height: 480px;
+  object-fit: contain;
+  display: block;
+}
+
+/* Defect Table */
+.table-aerospace {
+  --bs-table-bg: transparent;
+  --bs-table-color: #e2e8f0;
+  --bs-table-border-color: var(--border-glass);
+}
+
+.table-aerospace th {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  color: #94a3b8;
+  letter-spacing: 0.5px;
+  font-weight: 600;
+}
+
+.table-aerospace td {
+  font-size: 0.85rem;
+  vertical-align: middle;
+}
+
+/* Monospace Badges */
+.badge-mono {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+/* Chart Canvas container */
+.chart-box {
+  position: relative;
+  height: 220px;
+  width: 100%;
+}
+

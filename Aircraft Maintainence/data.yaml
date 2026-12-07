@@ -1,0 +1,6 @@
+train: /content/drive/MyDrive/Colab Notebooks/data/train/images
+val: /content/drive/MyDrive/Colab Notebooks/data/val/images
+
+
+nc: 5
+names: ['Body_Crack','Front_Part_Normal','Front_Part_Missing','Rear_Part_Missing','Rear_Part_Normal']

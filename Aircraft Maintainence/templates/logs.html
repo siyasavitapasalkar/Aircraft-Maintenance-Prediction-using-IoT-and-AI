@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+
+{% block title %}Maintenance Logs - AIRcraft Maintenance AI{% endblock %}
+
+{% block content %}
+<div class="row align-items-center mb-3">
+  <div class="col-md-7">
+    <h2 class="fw-bold mb-1 d-flex align-items-center gap-2">
+      <i class="fa-solid fa-clock-rotate-left text-cyan"></i>
+      <span>Historical Telemetry & Maintenance Records</span>
+    </h2>
+    <p class="text-secondary small mb-0">
+      Chronological audit log of IoT sensor readings, dynamic vibration levels, and AI maintenance condition predictions.
+    </p>
+  </div>
+  <div class="col-md-5 d-flex justify-content-md-end align-items-center gap-2 mt-2 mt-md-0">
+    <a href="/api/logs/download_csv" class="btn btn-sm btn-cyan" id="exportCsvBtn">
+      <i class="fa-solid fa-file-csv me-1"></i> Export Log as CSV
+    </a>
+    <button class="btn btn-sm btn-outline-secondary" id="refreshLogsBtn">
+      <i class="fa-solid fa-arrows-rotate me-1"></i> Refresh
+    </button>
+  </div>
+</div>
+
+<!-- Logs Filter & Table Card -->
+<div class="row">
+  <div class="col-12">
+    <div class="glass-card p-4">
+      <!-- Filter Bar -->
+      <div class="row g-2 align-items-center mb-3">
+        <div class="col-md-4">
+          <div class="input-group input-group-sm">
+            <span class="input-group-text bg-dark text-secondary border-secondary"><i class="fa-solid fa-filter"></i></span>
+            <select class="form-select bg-dark text-light border-secondary" id="severityFilter">
+              <option value="ALL">All Severity Levels</option>
+              <option value="LOW">LOW (Optimal / Normal)</option>
+              <option value="MODERATE">MODERATE (Flutter / Imbalance)</option>
+              <option value="ELEVATED">ELEVATED (Bearing / Rotor Wear)</option>
+              <option value="HIGH">HIGH (Thermal Overheating)</option>
+              <option value="CRITICAL">CRITICAL (Emergency Hazard)</option>
+            </select>
+          </div>
+        </div>
+        <div class="col-md-5">
+          <input type="text" id="searchLogInput" class="form-control form-control-sm bg-dark text-light border-secondary" placeholder="Search by condition name or action keyword...">
+        </div>
+        <div class="col-md-3 text-md-end text-secondary small">
+          Showing <strong id="logCountText" class="text-light">0</strong> record(s)
+        </div>
+      </div>
+
+      <!-- Logs Table -->
+      <div class="table-responsive" style="max-height: 600px;">
+        <table class="table table-aerospace align-middle">
+          <thead class="sticky-top bg-dark">
+            <tr>
+              <th>Timestamp</th>
+              <th>AI Predicted Condition</th>
+              <th>Severity</th>
+              <th>Confidence</th>
+              <th>Fuel System</th>
+              <th>Dyn. Vib (|a - 1g|)</th>
+              <th>Temp (°C)</th>
+              <th>Accel [X, Y, Z]</th>
+              <th>Gyro [Gx, Gy, Gz]</th>
+              <th>Maintenance Directive</th>
+            </tr>
+          </thead>
+          <tbody id="logsTableBody">
+            <tr>
+              <td colspan="9" class="text-center text-secondary py-4">
+                <div class="spinner-border spinner-border-sm text-cyan me-2"></div> Loading telemetry log history...
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  let cachedLogs = [];
+
+  async function fetchLogs() {
+    try {
+      const res = await fetch('/api/telemetry/history?limit=150');
+      const data = await res.json();
+      cachedLogs = data.records || [];
+      renderLogs();
+    } catch (err) {
+      console.error("Error fetching logs:", err);
+    }
+  }
+
+  function renderLogs() {
+    const tbody = document.getElementById('logsTableBody');
+    const severityFilter = document.getElementById('severityFilter').value;
+    const searchTerm = document.getElementById('searchLogInput').value.toLowerCase();
+
+    const filtered = cachedLogs.filter(entry => {
+      const p = entry.prediction || {};
+      const matchSeverity = severityFilter === 'ALL' || p.severity === severityFilter;
+      const matchSearch = !searchTerm || 
+        (p.condition_name && p.condition_name.toLowerCase().includes(searchTerm)) ||
+        (p.action && p.action.toLowerCase().includes(searchTerm));
+      return matchSeverity && matchSearch;
+    });
+
+    document.getElementById('logCountText').textContent = filtered.length;
+    tbody.innerHTML = '';
+
+    if (filtered.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="10" class="text-center text-secondary py-4">No matching records found in telemetry buffer.</td></tr>`;
+      return;
+    }
+
+    filtered.slice().reverse().forEach(entry => {
+      const t = entry.telemetry || {};
+      const p = entry.prediction || {};
+      const row = document.createElement('tr');
+
+      let sevClass = 'bg-secondary';
+      if (p.severity === 'LOW') sevClass = 'bg-success text-dark';
+      else if (p.severity === 'MODERATE' || p.severity === 'ELEVATED') sevClass = 'bg-warning text-dark';
+      else sevClass = 'bg-danger text-light';
+
+      const isFuelFail = (t.fuel_tank_failure === 1 || t.fuel_status === 'FAILURE');
+      const fuelBadge = isFuelFail 
+        ? '<span class="badge bg-danger text-light animate-pulse"><i class="fa-solid fa-triangle-exclamation me-1"></i>FAILURE</span>' 
+        : '<span class="badge bg-success-subtle text-success">NORMAL</span>';
+
+      row.innerHTML = `
+        <td class="badge-mono text-cyan">${entry.timestamp || '--:--:--'}</td>
+        <td class="fw-bold text-light">${p.condition_name || 'Calculating...'}</td>
+        <td><span class="badge ${sevClass}">${p.severity || 'N/A'}</span></td>
+        <td><span class="badge-mono text-light">${p.confidence || 0}%</span></td>
+        <td>${fuelBadge}</td>
+        <td class="badge-mono ${t.vib > 0.45 ? 'text-danger fw-bold' : 'text-light'}">${(t.vib || 0).toFixed(3)}g</td>
+        <td class="badge-mono ${t.temp > 80 ? 'text-danger fw-bold' : 'text-light'}">${(t.temp || 0).toFixed(1)}°C</td>
+        <td class="badge-mono small text-secondary">[${(t.ax||0).toFixed(2)}, ${(t.ay||0).toFixed(2)}, ${(t.az||1).toFixed(2)}]</td>
+        <td class="badge-mono small text-secondary">[${(t.gx||0).toFixed(1)}, ${(t.gy||0).toFixed(1)}, ${(t.gz||0).toFixed(1)}]</td>
+        <td class="small text-secondary text-truncate" style="max-width: 280px;" title="${p.action || ''}">${p.action || 'Routine monitoring.'}</td>
+      `;
+      tbody.appendChild(row);
+    });
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    fetchLogs();
+    document.getElementById('refreshLogsBtn')?.addEventListener('click', fetchLogs);
+    document.getElementById('severityFilter')?.addEventListener('change', renderLogs);
+    document.getElementById('searchLogInput')?.addEventListener('input', renderLogs);
+    setInterval(fetchLogs, 2500); // Poll logs every 2.5s
+  });
+</script>
+{% endblock %}
+

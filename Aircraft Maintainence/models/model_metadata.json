@@ -1,0 +1,59 @@
+{
+  "feature_cols": [
+    "ax",
+    "ay",
+    "az",
+    "gx",
+    "gy",
+    "gz",
+    "vib_dynamic",
+    "tot_g",
+    "temp",
+    "gyro_magnitude"
+  ],
+  "classes": [
+    {
+      "id": 0,
+      "name": "Normal Flight / Optimal",
+      "severity": "LOW",
+      "color": "#10b981",
+      "description": "Aircraft systems operating within normal ISO vibrational and thermal baselines.",
+      "action": "Routine pre-flight / post-flight check. Cleared for flight."
+    },
+    {
+      "id": 1,
+      "name": "Aerodynamic Surface Flutter",
+      "severity": "MODERATE",
+      "color": "#f59e0b",
+      "description": "Harmonic oscillation in control surfaces / wing tips or trim tab flutter.",
+      "action": "Inspect aileron/elevator hinges, trim tab linkages, and damper assemblies."
+    },
+    {
+      "id": 2,
+      "name": "Engine Bearing / Gearbox Wear",
+      "severity": "ELEVATED",
+      "color": "#f97316",
+      "description": "Elevated dynamic acceleration caused by bearing race spalling or rotor imbalance.",
+      "action": "Schedule borescope inspection of turbine/engine mount and analyze oil sample."
+    },
+    {
+      "id": 3,
+      "name": "Thermal Stress / Overheating",
+      "severity": "HIGH",
+      "color": "#ef4444",
+      "description": "Thermistor reading indicates abnormal thermal accumulation in nacelle/avionics.",
+      "action": "Inspect cooling air ducts, heat exchangers, and thermal insulation immediately."
+    },
+    {
+      "id": 4,
+      "name": "Critical Structural / Mechanical Hazard",
+      "severity": "CRITICAL",
+      "color": "#b91c1c",
+      "description": "Severe multi-variable excursion: excessive resonance combined with elevated heat.",
+      "action": "IMMEDIATE AOG (Aircraft On Ground). Suspend flight operations for full NDT overhaul."
+    }
+  ],
+  "accuracy": 0.9991666666666666,
+  "algorithm": "RandomForestClassifier",
+  "n_estimators": 120
+}

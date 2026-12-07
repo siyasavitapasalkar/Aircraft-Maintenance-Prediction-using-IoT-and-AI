@@ -1,0 +1,360 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - AIRcraft Maintenance AI & IoT Telemetry{% endblock %}
+
+{% block content %}
+<!-- Top Header & Live Status Bar -->
+<div class="row align-items-center mb-3">
+  <div class="col-md-7">
+    <h2 class="fw-bold mb-1 d-flex align-items-center gap-2">
+      <i class="fa-solid fa-radar text-cyan"></i>
+      <span>Aircraft Health & Vibration Telemetry</span>
+    </h2>
+    <p class="text-secondary small mb-0">
+      Real-time 6-DOF MPU-6050 & NTC Thermistor IoT Stream with AI Maintenance State Classifier.
+    </p>
+  </div>
+  <div class="col-md-5 d-flex justify-content-md-end align-items-center gap-2 mt-2 mt-md-0">
+    <!-- Simulation Scenario Selector Dropdown -->
+    <div class="btn-group">
+      <button type="button" class="btn btn-sm btn-outline-cyan dropdown-toggle d-flex align-items-center gap-2" data-bs-toggle="dropdown">
+        <i class="fa-solid fa-flask-vial"></i>
+        <span>Sim Scenario: <strong id="currentScenarioBadge" class="text-light">NORMAL</strong></span>
+      </button>
+      <ul class="dropdown-menu dropdown-menu-dark dropdown-menu-end border-secondary shadow">
+        <li><h6 class="dropdown-header text-cyan"><i class="fa-solid fa-plane-engines me-1"></i> Flight & Fault Scenarios</h6></li>
+        <li><a class="dropdown-item scenario-btn" href="#" data-scenario="NORMAL"><i class="fa-solid fa-circle-check text-success me-2"></i> Normal Flight / Optimal</a></li>
+        <li><a class="dropdown-item scenario-btn" href="#" data-scenario="FLUTTER"><i class="fa-solid fa-wind text-warning me-2"></i> Aerodynamic Flutter / Trim Tab</a></li>
+        <li><a class="dropdown-item scenario-btn" href="#" data-scenario="BEARING"><i class="fa-solid fa-gear text-orange me-2"></i> Bearing / Rotor Wear (High Vib)</a></li>
+        <li><a class="dropdown-item scenario-btn" href="#" data-scenario="OVERHEAT"><i class="fa-solid fa-fire text-danger me-2"></i> Thermal Stress / Overheat</a></li>
+        <li><a class="dropdown-item scenario-btn" href="#" data-scenario="CRITICAL"><i class="fa-solid fa-triangle-exclamation text-danger me-2"></i> Critical Multi-Fault Hazard</a></li>
+        <li><a class="dropdown-item scenario-btn text-danger fw-semibold" href="#" data-scenario="FUEL_FAILURE"><i class="fa-solid fa-gas-pump text-danger me-2"></i> Fuel Tank Failure (Pin 32 Switch)</a></li>
+        <li><hr class="dropdown-divider border-secondary"></li>
+        <li><a class="dropdown-item text-secondary small" href="#" data-bs-toggle="modal" data-bs-target="#comPortModal"><i class="fa-solid fa-microchip me-2"></i> Switch to Real ESP32 Hardware</a></li>
+      </ul>
+    </div>
+
+    <!-- Pause/Play Stream Button -->
+    <button id="toggleStreamBtn" class="btn btn-sm btn-outline-secondary" title="Pause or Resume Stream">
+      <i class="fa-solid fa-pause"></i>
+    </button>
+  </div>
+</div>
+
+<!-- Master AI Condition Prediction Banner -->
+<div class="row mb-3">
+  <div class="col-12">
+    <!-- Emergency Fuel Tank Failure Banner (Triggered by Pin 32 switch to GND) -->
+    <div id="fuelEmergencyBanner" class="alert alert-danger border-danger d-none mb-3 shadow-lg p-3" style="background: rgba(185, 28, 28, 0.35); border: 2px solid #ef4444 !important; border-radius: 12px; animation: pulseGlow 1.5s infinite alternate;">
+      <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <div class="d-flex align-items-center gap-3">
+          <div class="fs-1 text-danger">
+            <i class="fa-solid fa-gas-pump fa-beat-fade"></i>
+          </div>
+          <div>
+            <h5 class="fw-bold text-danger mb-1 d-flex align-items-center gap-2">
+              <i class="fa-solid fa-triangle-exclamation"></i>
+              <span>CRITICAL ALARM: FUEL TANK INTEGRITY FAILURE (PIN 32 ACTIVE)</span>
+            </h5>
+            <p class="text-light mb-0 small">
+              Toggle switch is OFF (GPIO32 reads HIGH). Fuel tank integrity fault is indicated.
+            </p>
+          </div>
+        </div>
+        <div class="text-end">
+          <span class="badge bg-danger fs-6 px-3 py-2 fw-bold text-uppercase">
+            <i class="fa-solid fa-plane-slash me-1"></i> AOG MANDATORY
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <div id="aiConditionCard" class="condition-banner state-normal glass-card">
+      <div class="row align-items-center">
+        <div class="col-lg-8">
+          <div class="d-flex align-items-center gap-2 mb-2">
+            <span class="badge bg-dark border border-secondary text-cyan px-2 py-1">
+              <i class="fa-solid fa-brain me-1"></i> AI CONDITION CLASSIFIER
+            </span>
+            <span id="conditionSeverityBadge" class="condition-meta-pill bg-success text-dark">
+              OPTIMAL
+            </span>
+            <span class="text-secondary small">
+              Confidence: <strong id="conditionConfidence" class="text-light">99.2%</strong>
+            </span>
+          </div>
+
+          <h3 id="conditionTitle" class="condition-title text-light mb-2">
+            Normal Flight / Optimal Baseline
+          </h3>
+          <p id="conditionDesc" class="text-secondary mb-3">
+            Aircraft systems operating within normal ISO vibrational and thermal baselines.
+          </p>
+
+          <div class="p-2 rounded bg-dark border border-dark-subtle d-flex align-items-center gap-2">
+            <i class="fa-solid fa-wrench text-cyan fs-5"></i>
+            <div>
+              <span class="text-secondary small d-block">Recommended Maintenance Action:</span>
+              <strong id="conditionAction" class="text-light small">Routine pre-flight / post-flight check. Cleared for flight.</strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- Class Probabilities Breakdown -->
+        <div class="col-lg-4 mt-3 mt-lg-0 border-start border-secondary ps-lg-4">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="small text-secondary fw-semibold">Fault Probability Distribution</span>
+            <span class="badge bg-secondary badge-mono" id="conditionModelType">RandomForest</span>
+          </div>
+
+          <div id="probBarsContainer" class="d-flex flex-column gap-2 small">
+            <!-- Dynamic probability bars populated by JS -->
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 5 Key Telemetry Metrics Cards -->
+<div class="row g-3 mb-4">
+  <!-- Dynamic Vibration -->
+  <div class="col-12 col-sm-6 col-xl">
+    <div class="glass-card telemetry-card" id="cardVibration">
+      <div class="telemetry-label">
+        <span><i class="fa-solid fa-wave-square me-1 text-cyan"></i> Dynamic Vib</span>
+        <span class="badge bg-dark text-secondary" id="vibIsoCategory">ISO: GOOD</span>
+      </div>
+      <div class="telemetry-val">
+        <span id="valVib">0.021</span><span class="telemetry-unit">g</span>
+      </div>
+      <div class="iso-bar-container mt-2">
+        <div id="vibIsoFill" class="iso-bar-fill bg-success" style="width: 15%;"></div>
+      </div>
+      <div class="telemetry-subtext d-flex justify-content-between mt-1">
+        <span>Dev 1G</span>
+        <span id="valTotG">Total: 1.002g</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Temperature (Thermistor) -->
+  <div class="col-12 col-sm-6 col-xl">
+    <div class="glass-card telemetry-card card-temp" id="cardTemp">
+      <div class="telemetry-label">
+        <span><i class="fa-solid fa-temperature-half me-1 text-danger"></i> Bay Temp</span>
+        <span class="badge bg-dark text-secondary" id="tempStatusBadge">NORMAL</span>
+      </div>
+      <div class="telemetry-val">
+        <span id="valTemp">28.4</span><span class="telemetry-unit">°C</span>
+      </div>
+      <div class="iso-bar-container mt-2">
+        <div id="tempBarFill" class="iso-bar-fill bg-info" style="width: 28%;"></div>
+      </div>
+      <div class="telemetry-subtext d-flex justify-content-between mt-1">
+        <span id="valAdcDiag" class="badge-mono text-cyan" title="Raw ADC and Voltage">ADC: 485 (391mV)</span>
+        <a href="#" class="text-cyan small text-decoration-none" data-bs-toggle="modal" data-bs-target="#thermistorModal">
+          <i class="fa-solid fa-sliders me-1"></i>Cal
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fuel Tank System Status (Pin 32 Switch) -->
+  <div class="col-12 col-sm-6 col-xl">
+    <div class="glass-card telemetry-card" id="cardFuel">
+      <div class="telemetry-label">
+        <span><i class="fa-solid fa-gas-pump me-1 text-danger"></i> Fuel System</span>
+        <span class="badge bg-success text-dark" id="fuelStatusBadge">SECURE</span>
+      </div>
+      <div class="telemetry-val">
+        <span id="valFuelStatus" class="fs-4 fw-bold text-success">NORMAL</span>
+      </div>
+      <div class="iso-bar-container mt-2">
+        <div id="fuelStatusFill" class="iso-bar-fill bg-success" style="width: 100%;"></div>
+      </div>
+      <div class="telemetry-subtext d-flex justify-content-between mt-1">
+        <span>Pin 32 Switch</span>
+        <span id="valFuelDetail" class="text-secondary small">Circuit: Normal</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Gyro Angular Rate -->
+  <div class="col-12 col-sm-6 col-xl">
+    <div class="glass-card telemetry-card" id="cardGyro">
+      <div class="telemetry-label">
+        <span><i class="fa-solid fa-rotate me-1 text-warning"></i> Angular Vel</span>
+        <span class="badge bg-dark text-secondary">3-DOF</span>
+      </div>
+      <div class="telemetry-val">
+        <span id="valGyroMag">0.8</span><span class="telemetry-unit">°/s</span>
+      </div>
+      <div class="telemetry-subtext d-flex justify-content-between mt-2">
+        <span>Gx: <strong id="valGx" class="text-light">0.1</strong></span>
+        <span>Gy: <strong id="valGy" class="text-light">-0.2</strong></span>
+        <span>Gz: <strong id="valGz" class="text-light">0.0</strong></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Accelerometer 3-Axis -->
+  <div class="col-12 col-sm-6 col-xl">
+    <div class="glass-card telemetry-card" id="cardAccel">
+      <div class="telemetry-label">
+        <span><i class="fa-solid fa-arrows-up-down-left-right me-1 text-info"></i> Accel</span>
+        <span class="badge bg-dark text-secondary">MPU6050</span>
+      </div>
+      <div class="telemetry-val">
+        <span id="valAz">1.00</span><span class="telemetry-unit">g (Z)</span>
+      </div>
+      <div class="telemetry-subtext d-flex justify-content-between mt-2">
+        <span>Ax: <strong id="valAx" class="text-light">0.01g</strong></span>
+        <span>Ay: <strong id="valAy" class="text-light">-0.02g</strong></span>
+        <span>Az: <strong id="valAzSub" class="text-light">1.00g</strong></span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Real-time Charts Grid -->
+<div class="row g-3 mb-4">
+  <!-- Chart 1: Vibration & G-load Dynamics -->
+  <div class="col-lg-6">
+    <div class="glass-card p-3">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h6 class="fw-bold mb-0 d-flex align-items-center gap-2">
+          <i class="fa-solid fa-chart-line text-cyan"></i>
+          <span>Vibration Severity & ISO Limits</span>
+        </h6>
+        <div class="small text-secondary">
+          <span class="badge bg-success-subtle text-success me-1">Normal &lt;0.15g</span>
+          <span class="badge bg-warning-subtle text-warning me-1">Flutter 0.15-0.45g</span>
+          <span class="badge bg-danger-subtle text-danger">Wear &gt;0.45g</span>
+        </div>
+      </div>
+      <div class="chart-box">
+        <canvas id="vibrationChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Chart 2: Temperature Trend -->
+  <div class="col-lg-6">
+    <div class="glass-card p-3">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h6 class="fw-bold mb-0 d-flex align-items-center gap-2">
+          <i class="fa-solid fa-chart-area text-danger"></i>
+          <span>Thermistor Temperature Trend (°C)</span>
+        </h6>
+        <div class="small text-secondary">
+          <span class="badge bg-info-subtle text-info me-1">Optimal 20-50°C</span>
+          <span class="badge bg-danger-subtle text-danger">Threshold 85°C</span>
+        </div>
+      </div>
+      <div class="chart-box">
+        <canvas id="tempChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Chart 3: Gyroscope 3-Axis Angular Velocity -->
+  <div class="col-lg-6">
+    <div class="glass-card p-3">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h6 class="fw-bold mb-0 d-flex align-items-center gap-2">
+          <i class="fa-solid fa-arrows-spin text-warning"></i>
+          <span>Gyroscope Angular Rates (Gx, Gy, Gz)</span>
+        </h6>
+        <div class="small text-secondary">deg/second</div>
+      </div>
+      <div class="chart-box">
+        <canvas id="gyroChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Chart 4: 3-Axis Acceleration Tri-axial -->
+  <div class="col-lg-6">
+    <div class="glass-card p-3">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h6 class="fw-bold mb-0 d-flex align-items-center gap-2">
+          <i class="fa-solid fa-compass text-info"></i>
+          <span>3-Axis Accelerometer (Ax, Ay, Az)</span>
+        </h6>
+        <div class="small text-secondary">G-force</div>
+      </div>
+      <div class="chart-box">
+        <canvas id="accelChart"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Interactive What-If Simulation Panel -->
+<div class="row">
+  <div class="col-12">
+    <div class="glass-card p-3">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h6 class="fw-bold mb-0 d-flex align-items-center gap-2">
+          <i class="fa-solid fa-sliders text-cyan"></i>
+          <span>AI Maintenance Diagnostics What-If Simulator</span>
+        </h6>
+        <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#whatIfCollapse">
+          Toggle What-If Testing
+        </button>
+      </div>
+
+      <div class="collapse" id="whatIfCollapse">
+        <p class="text-secondary small mb-3">
+          Adjust virtual telemetry values manually to test the trained Random Forest classifier under hypothetical aircraft emergency situations.
+        </p>
+
+        <form id="whatIfForm" class="row g-2 align-items-end">
+          <div class="col-md-2 col-6">
+            <label class="form-label text-secondary small mb-1">Ax (g)</label>
+            <input type="number" step="0.01" class="form-control form-control-sm bg-dark text-light border-secondary" id="simAx" value="0.02">
+          </div>
+          <div class="col-md-2 col-6">
+            <label class="form-label text-secondary small mb-1">Ay (g)</label>
+            <input type="number" step="0.01" class="form-control form-control-sm bg-dark text-light border-secondary" id="simAy" value="-0.01">
+          </div>
+          <div class="col-md-2 col-6">
+            <label class="form-label text-secondary small mb-1">Az (g)</label>
+            <input type="number" step="0.01" class="form-control form-control-sm bg-dark text-light border-secondary" id="simAz" value="1.00">
+          </div>
+          <div class="col-md-2 col-6">
+            <label class="form-label text-secondary small mb-1">Gyro Mag (°/s)</label>
+            <input type="number" step="0.5" class="form-control form-control-sm bg-dark text-light border-secondary" id="simGyro" value="1.2">
+          </div>
+          <div class="col-md-2 col-6">
+            <label class="form-label text-secondary small mb-1">Temperature (°C)</label>
+            <input type="number" step="0.5" class="form-control form-control-sm bg-dark text-light border-secondary" id="simTemp" value="32.0">
+          </div>
+          <div class="col-md-2 col-6">
+            <label class="form-label text-secondary small mb-1">Fuel Switch (Pin 32)</label>
+            <select class="form-select form-select-sm bg-dark text-light border-secondary" id="simFuelSwitch">
+              <option value="0" selected>Normal / Secure</option>
+              <option value="1">FAULT (Activated)</option>
+            </select>
+          </div>
+          <div class="col-md-2 col-12">
+            <button type="submit" class="btn btn-sm btn-cyan w-100">
+              <i class="fa-solid fa-play me-1"></i> Run AI Test
+            </button>
+          </div>
+        </form>
+
+        <div id="whatIfResult" class="mt-3 p-2 rounded bg-dark border border-secondary small d-none">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}
+

@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Aircraft Maintenance AI{% endblock %}</title>
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+
+  <!-- Bootstrap 5 CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <!-- FontAwesome 6 Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <!-- Custom Aerospace Theme CSS -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+
+  <!-- Chart.js 4 -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  {% block extra_head %}{% endblock %}
+</head>
+<body class="aerospace-theme">
+
+  <!-- Top Navigation Bar -->
+  <nav class="navbar navbar-expand-lg navbar-dark bg-dark-glass sticky-top border-bottom border-dark-subtle px-3 py-2">
+    <div class="container-fluid">
+      <a class="navbar-brand d-flex align-items-center gap-2" href="{{ url_for('dashboard') }}">
+        <div class="brand-icon">
+          <i class="fa-solid fa-plane-up text-cyan"></i>
+        </div>
+        <div>
+          <span class="brand-title">AERO-MAINT<span class="text-cyan">.AI</span></span>
+          <span class="brand-subtitle d-none d-sm-inline">IoT & AI Aircraft Health Monitoring</span>
+        </div>
+      </a>
+
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navMain">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+
+      <div class="collapse navbar-collapse" id="navMain">
+        <ul class="navbar-nav me-auto mb-2 mb-lg-0 ms-lg-3 gap-1">
+          <li class="nav-item">
+            <a class="nav-link {% if active_page == 'dashboard' %}active{% endif %}" href="{{ url_for('dashboard') }}">
+              <i class="fa-solid fa-gauge-high me-1"></i> Live Telemetry & AI
+            </a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link {% if active_page == 'inspection' %}active{% endif %}" href="{{ url_for('visual_inspection') }}">
+              <i class="fa-solid fa-camera-viewfinder me-1"></i> Visual Inspection
+            </a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link {% if active_page == 'logs' %}active{% endif %}" href="{{ url_for('logs') }}">
+              <i class="fa-solid fa-clock-rotate-left me-1"></i> Maintenance Logs
+            </a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link {% if active_page == 'hardware' %}active{% endif %}" href="{{ url_for('hardware') }}">
+              <i class="fa-solid fa-microchip me-1"></i> Hardware & Pinout
+            </a>
+          </li>
+        </ul>
+
+        <!-- Right Side: Status Badges & COM Port Manager -->
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <!-- YOLO Model Status Pill -->
+          <div id="nav-yolo-badge" class="badge-status-pill">
+            <i class="fa-solid fa-crosshairs me-1"></i>
+            <span id="nav-yolo-text">Model: Checking...</span>
+          </div>
+
+          <!-- ESP32 Connection Pill -->
+          <button class="btn btn-sm btn-outline-cyan d-flex align-items-center gap-2" data-bs-toggle="modal" data-bs-target="#comPortModal">
+            <span class="status-indicator-dot" id="nav-conn-dot"></span>
+            <span id="nav-conn-text">COM: Disconnected</span>
+            <i class="fa-solid fa-sliders text-xs"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Main Body Content -->
+  <main class="container-fluid py-3 px-3 px-md-4">
+    {% block content %}{% endblock %}
+  </main>
+
+  <!-- Serial / COM Port Configuration Modal -->
+  <div class="modal fade" id="comPortModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content glass-card">
+        <div class="modal-header border-secondary">
+          <h5 class="modal-title d-flex align-items-center gap-2">
+            <i class="fa-solid fa-satellite-dish text-cyan"></i> ESP32 Serial Port Configuration
+          </h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <p class="text-secondary small mb-3">
+            Connect ESP32 running MPU6050 & Thermistor firmware. Telemetry updates at 115200 baud.
+          </p>
+
+          <div class="mb-3">
+            <label class="form-label text-light fw-medium">Available Serial Ports</label>
+            <div class="input-group">
+              <select class="form-select bg-dark text-light border-secondary" id="comPortSelect">
+                <option value="">Scanning for COM ports...</option>
+              </select>
+              <button class="btn btn-outline-secondary" type="button" id="refreshPortsBtn" title="Rescan Ports">
+                <i class="fa-solid fa-arrows-rotate"></i>
+              </button>
+            </div>
+            <div id="portDetailHelp" class="form-text text-secondary small mt-1"></div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label text-light fw-medium">Baud Rate</label>
+            <select class="form-select bg-dark text-light border-secondary" id="baudRateSelect">
+              <option value="115200" selected>115200 (Default ESP32 Firmware)</option>
+              <option value="9600">9600</option>
+              <option value="57600">57600</option>
+              <option value="230400">230400</option>
+              <option value="921600">921600</option>
+            </select>
+          </div>
+
+          <div class="alert alert-dark border-secondary p-2 small mb-0" id="comStatusAlert">
+            <span class="text-secondary">Status:</span> <strong id="comStatusText">Checking connection...</strong>
+          </div>
+        </div>
+        <div class="modal-footer border-secondary justify-content-between flex-wrap gap-2">
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-sm btn-outline-warning" id="calibrateSensorsBtn" title="Recalibrates MPU6050 zero offsets">
+              <i class="fa-solid fa-compass-drafting me-1"></i> Calibrate IMU
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-info" data-bs-toggle="modal" data-bs-target="#thermistorModal">
+              <i class="fa-solid fa-temperature-half me-1"></i> NTC Settings
+            </button>
+          </div>
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-sm btn-outline-danger" id="disconnectPortBtn">
+              <i class="fa-solid fa-plug-circle-xmark me-1"></i> Disconnect
+            </button>
+            <button type="button" class="btn btn-sm btn-cyan" id="connectPortBtn">
+              <i class="fa-solid fa-plug-circle-check me-1"></i> Connect
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- NTC Thermistor Calibration & Diagnostics Modal -->
+  <div class="modal fade" id="thermistorModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content glass-card">
+        <div class="modal-header border-secondary">
+          <h5 class="modal-title d-flex align-items-center gap-2">
+            <i class="fa-solid fa-temperature-high text-cyan"></i> NTC 103 Thermistor Calibration
+          </h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="alert alert-dark border-secondary p-2 small mb-3">
+            <div class="d-flex justify-content-between mb-1">
+              <span>Live Sensor Readout:</span>
+              <strong id="modalTempLive" class="text-danger">--.- °C</strong>
+            </div>
+            <div class="d-flex justify-content-between text-secondary">
+              <span>Raw ADC / Voltage:</span>
+              <span id="modalAdcLive" class="badge-mono text-cyan">ADC: --- (--- mV)</span>
+            </div>
+          </div>
+
+          <!-- Quick Fix 1: Circuit Wiring Mode -->
+          <div class="mb-3">
+            <label class="form-label text-light fw-medium small mb-1">1. Divider Wiring Configuration</label>
+            <div class="d-flex gap-2">
+              <button type="button" class="btn btn-sm btn-outline-cyan w-50" id="btnNtcModeVcc">
+                <i class="fa-solid fa-arrow-up-long me-1"></i> Mode 1: NTC to 3.3V
+              </button>
+              <button type="button" class="btn btn-sm btn-outline-cyan w-50" id="btnNtcModeGnd">
+                <i class="fa-solid fa-arrow-down-long me-1"></i> Mode 2: NTC to GND
+              </button>
+            </div>
+            <div class="form-text text-secondary small mt-1">
+              If temperature goes DOWN when you touch the sensor with warm fingers, switch to Mode 2!
+            </div>
+          </div>
+
+          <!-- Quick Fix 2: Auto-Calibration to Room Temp -->
+          <div class="mb-3">
+            <label class="form-label text-light fw-medium small mb-1">2. One-Click Room Temperature Calibration</label>
+            <div class="input-group input-group-sm">
+              <span class="input-group-text bg-dark text-secondary border-secondary">Actual Room Temp</span>
+              <input type="number" id="calRoomTempInput" class="form-control bg-dark text-light border-secondary" value="26.0" step="0.5">
+              <span class="input-group-text bg-dark text-secondary border-secondary">°C</span>
+              <button class="btn btn-cyan" type="button" id="btnAutoCalTemp">
+                <i class="fa-solid fa-wand-magic-sparkles me-1"></i> Auto-Calibrate
+              </button>
+            </div>
+            <div class="form-text text-secondary small mt-1">
+              Automatically adjusts the effective series resistance formula on the ESP32 to match your exact room temperature.
+            </div>
+          </div>
+
+          <!-- Quick Fix 3: Series Resistor Selector -->
+          <div class="mb-2">
+            <label class="form-label text-light fw-medium small mb-1">3. Fixed Resistor Value</label>
+            <select class="form-select form-select-sm bg-dark text-light border-secondary" id="selectSeriesResistor">
+              <option value="10000" selected>10K Ohm (Standard: Brown-Black-Orange)</option>
+              <option value="1000">1K Ohm (Brown-Black-Red)</option>
+              <option value="100000">100K Ohm (Brown-Black-Yellow)</option>
+              <option value="4700">4.7K Ohm (Yellow-Violet-Red)</option>
+            </select>
+          </div>
+        </div>
+        <div class="modal-footer border-secondary">
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container for Notifications -->
+  <div class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index: 1090;">
+    <div id="appToast" class="toast glass-card text-light" role="alert" aria-live="assertive" aria-atomic="true">
+      <div class="toast-header bg-dark text-light border-secondary">
+        <i class="fa-solid fa-bell text-cyan me-2"></i>
+        <strong class="me-auto" id="toastTitle">System Notification</strong>
+        <small id="toastTime">Just now</small>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="toast"></button>
+      </div>
+      <div class="toast-body" id="toastBody">
+        Notification content.
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer class="container-fluid text-center text-secondary py-3 border-top border-dark-subtle mt-4 small">
+    <div>
+      <strong>AIRcraft Maintenance Prediction System</strong> &copy; 2026-27 | Algorithmic Electronics
+      <span class="mx-2">•</span> IoT Sensor Telemetry (MPU6050 + NTC) + Scikit-Learn AI + Computer Vision
+    </div>
+  </footer>
+
+  <!-- Bootstrap 5 JS Bundle -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+
+  <!-- Global App Scripts -->
+  <script>
+    function showToast(title, message, isError = false) {
+      const toastEl = document.getElementById('appToast');
+      document.getElementById('toastTitle').textContent = title;
+      document.getElementById('toastBody').textContent = message;
+      document.getElementById('toastTime').textContent = new Date().toLocaleTimeString();
+      const toast = new bootstrap.Toast(toastEl, { delay: 4000 });
+      toast.show();
+    }
+
+    // Update YOLO status pill in navbar
+    async function updateYoloNavbarStatus() {
+      try {
+        const res = await fetch('/api/yolo/status');
+        const data = await res.json();
+        const textEl = document.getElementById('nav-yolo-text');
+        const badgeEl = document.getElementById('nav-yolo-badge');
+
+        if (data.is_custom_model_loaded) {
+          textEl.textContent = "Model: Custom Weights Active";
+          badgeEl.className = "badge-status-pill pill-online";
+        } else {
+          textEl.textContent = "Model: Demo / Standby Mode";
+          badgeEl.className = "badge-status-pill pill-standby";
+        }
+      } catch (err) {
+        console.warn("Could not check YOLO status", err);
+      }
+    }
+
+    // Refresh COM ports in modal
+    async function refreshComPorts() {
+      try {
+        const res = await fetch('/api/serial/ports');
+        const data = await res.json();
+        const select = document.getElementById('comPortSelect');
+        const help = document.getElementById('portDetailHelp');
+        const statusText = document.getElementById('comStatusText');
+        const navConnText = document.getElementById('nav-conn-text');
+        const navConnDot = document.getElementById('nav-conn-dot');
+
+        select.innerHTML = '';
+        if (data.available_ports.length === 0) {
+          select.innerHTML = '<option value="">No COM ports detected (Simulation Active)</option>';
+          help.textContent = "Plug in your ESP32 board via USB to connect hardware.";
+        } else {
+          data.available_ports.forEach(p => {
+            const opt = document.createElement('option');
+            opt.value = p.port;
+            opt.textContent = `${p.port} - ${p.description}`;
+            if (p.port === data.current_port) opt.selected = true;
+            select.appendChild(opt);
+          });
+          help.textContent = `Found ${data.available_ports.length} port(s).`;
+        }
+
+        if (data.connected) {
+          statusText.innerHTML = `<span class="text-success fw-bold">Connected to ${data.current_port}</span>`;
+          navConnText.textContent = `COM: ${data.current_port}`;
+          navConnDot.className = "status-indicator-dot dot-online";
+        } else if (data.is_simulation) {
+          statusText.innerHTML = `<span class="text-warning">Running in Simulation Mode</span>`;
+          navConnText.textContent = `VIRTUAL (Sim)`;
+          navConnDot.className = "status-indicator-dot dot-sim";
+        } else {
+          statusText.innerHTML = `<span class="text-secondary">Disconnected</span>`;
+          navConnText.textContent = `COM: Disconnected`;
+          navConnDot.className = "status-indicator-dot dot-offline";
+        }
+      } catch (err) {
+        console.error("Error fetching COM ports:", err);
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      updateYoloNavbarStatus();
+      refreshComPorts();
+
+      document.getElementById('refreshPortsBtn')?.addEventListener('click', refreshComPorts);
+
+      document.getElementById('connectPortBtn')?.addEventListener('click', async () => {
+        const port = document.getElementById('comPortSelect').value;
+        const baud = document.getElementById('baudRateSelect').value;
+        if (!port) {
+          showToast("Connection", "Please select a COM port first.", true);
+          return;
+        }
+        const res = await fetch('/api/serial/connect', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ port, baud })
+        });
+        const data = await res.json();
+        showToast("Serial Connection", data.message, !data.success);
+        refreshComPorts();
+      });
+
+      document.getElementById('disconnectPortBtn')?.addEventListener('click', async () => {
+        const res = await fetch('/api/serial/disconnect', { method: 'POST' });
+        const data = await res.json();
+        showToast("Serial Disconnect", data.message);
+        refreshComPorts();
+      });
+
+      document.getElementById('calibrateSensorsBtn')?.addEventListener('click', async () => {
+        const res = await fetch('/api/serial/command', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ command: 'CALIBRATE' })
+        });
+        const data = await res.json();
+        showToast("Sensor Calibration", data.message, !data.success);
+      });
+    });
+  </script>
+
+  {% block extra_scripts %}{% endblock %}
+</body>
+</html>
+
