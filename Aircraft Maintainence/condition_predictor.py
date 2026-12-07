@@ -150,18 +150,69 @@ class AircraftConditionPredictor:
                 "fuel_status": "FAILURE"
             }
 
+        # Keep the trained model, but reject implausible fault labels when the
+        # live sensor values do not meet the prototype's own fault thresholds.
+        # This prevents a small orientation change from immediately becoming Flutter.
         if self.is_loaded and self.model is not None and self.scaler is not None:
             try:
-                features = np.array([[ax, ay, az, gx, gy, gz, vib_dynamic, tot_g, temp, gyro_magnitude]])
+                features = np.array([[ax, ay, az, gx, gy, gz, vib_dynamic, tot_g, temp, gyro_magnitude]], dtype=float)
                 features_scaled = self.scaler.transform(features)
-                class_id = int(self.model.predict(features_scaled)[0])
-                probs = self.model.predict_proba(features_scaled)[0].tolist()
-                confidence = float(probs[class_id])
+                predicted_id = int(self.model.predict(features_scaled)[0])
+
+                raw_probs = self.model.predict_proba(features_scaled)[0].astype(float)
+                raw_probs = np.clip(raw_probs, 0.0, None)
+                total_prob = float(raw_probs.sum())
+                if not np.isfinite(total_prob) or total_prob <= 0:
+                    raise ValueError("Model returned invalid probabilities")
+                raw_probs = raw_probs / total_prob
+
+                # Match model probability columns to their actual class IDs.
+                model_class_ids = list(getattr(self.model, "classes_", range(len(raw_probs))))
+                prob_by_id = {
+                    int(model_class_ids[i]): float(raw_probs[i])
+                    for i in range(min(len(model_class_ids), len(raw_probs)))
+                }
+
+                # Conservative plausibility gates for the five prototype classes.
+                fault_supported = {
+                    1: (gyro_magnitude >= 15.0 or vib_dynamic >= 0.18),
+                    2: (vib_dynamic >= 0.45),
+                    3: (temp >= 82.0),
+                    4: (vib_dynamic > 1.2 or (vib_dynamic > 0.8 and temp > 80.0)),
+                }
+
+                if predicted_id != 0 and not fault_supported.get(predicted_id, False):
+                    # Use the existing rule-based baseline for small/ordinary movement.
+                    class_id, confidence, probs = self._rule_based_fallback(
+                        vib_dynamic, gyro_magnitude, temp
+                    )
+                else:
+                    class_id = predicted_id
+                    confidence = prob_by_id.get(class_id, max(prob_by_id.values()))
+                    probs = [
+                        prob_by_id.get(int(c.get("id", i)), 0.0)
+                        for i, c in enumerate(self.classes)
+                    ]
+                    prob_sum = sum(probs)
+                    if prob_sum > 0:
+                        probs = [v / prob_sum for v in probs]
+                    else:
+                        raise ValueError("Model probabilities do not match metadata classes")
             except Exception as e:
                 print(f"Inference error: {e}. Using threshold fallback.")
                 class_id, confidence, probs = self._rule_based_fallback(vib_dynamic, gyro_magnitude, temp)
         else:
             class_id, confidence, probs = self._rule_based_fallback(vib_dynamic, gyro_magnitude, temp)
+
+        # Guard against malformed values before sending percentages to the dashboard.
+        probs = np.asarray(probs, dtype=float)
+        probs = np.clip(np.nan_to_num(probs, nan=0.0, posinf=0.0, neginf=0.0), 0.0, None)
+        prob_sum = float(probs.sum())
+        if prob_sum <= 0:
+            probs = np.array([1.0, 0.0, 0.0, 0.0, 0.0], dtype=float)
+        else:
+            probs = probs / prob_sum
+        confidence = float(np.clip(np.nan_to_num(confidence, nan=0.0, posinf=0.0, neginf=0.0), 0.0, 1.0))
 
         class_info = next((c for c in self.classes if c["id"] == class_id), self.classes[0])
 
